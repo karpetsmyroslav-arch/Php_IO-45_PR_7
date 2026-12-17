@@ -1,0 +1,78 @@
+Рослин у таблиці: 2005
+================ 1) ДО: без індексу, N+1, без кешу ================
+  GET ?resource=plants&mode=naive
+    X-Exec-Time-Ms: 940.67
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 2.35
+    X-Query-Count: 2006
+    Failed requests:        0
+    Requests per second:    5.12 [#/sec] (mean)
+    Time per request:       3902.526 [ms] (mean)
+    Time per request:       195.126 [ms] (mean, across all concurrent requests)
+  GET ?resource=plants&needs_water=1&mode=naive
+    X-Exec-Time-Ms: 722.29
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 1.60
+    X-Query-Count: 1204
+    Failed requests:        0
+    Requests per second:    8.00 [#/sec] (mean)
+    Time per request:       2499.340 [ms] (mean)
+    Time per request:       124.967 [ms] (mean, across all concurrent requests)
+================ 2) + індекс, ще N+1, без кешу ================
+  GET ?resource=plants&mode=naive
+    X-Exec-Time-Ms: 488.93
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 2.35
+    X-Query-Count: 2006
+    Failed requests:        0
+    Requests per second:    14.20 [#/sec] (mean)
+    Time per request:       1407.966 [ms] (mean)
+    Time per request:       70.398 [ms] (mean, across all concurrent requests)
+  GET ?resource=plants&needs_water=1&mode=naive
+    X-Exec-Time-Ms: 302.74
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 1.60
+    X-Query-Count: 1204
+    Failed requests:        0
+    Requests per second:    24.13 [#/sec] (mean)
+    Time per request:       828.953 [ms] (mean)
+    Time per request:       41.448 [ms] (mean, across all concurrent requests)
+================ 3) ПІСЛЯ: індекс + GROUP BY + кеш ================
+  GET ?resource=plants
+    X-Exec-Time-Ms: 7.18
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 2.35
+    X-Query-Count: 2
+    Failed requests:        0
+    Requests per second:    478.01 [#/sec] (mean)
+    Time per request:       41.840 [ms] (mean)
+    Time per request:       2.092 [ms] (mean, across all concurrent requests)
+  GET ?resource=plants&needs_water=1
+    X-Cache: HIT
+    X-Exec-Time-Ms: 4.08
+    X-Peak-Memory-MB: 4.00
+    X-Peak-Memory-Used-MB: 1.53
+    X-Query-Count: 0
+    Failed requests:        0
+    Requests per second:    1067.40 [#/sec] (mean)
+    Time per request:       18.737 [ms] (mean)
+    Time per request:       0.937 [ms] (mean, across all concurrent requests)
+================ EXPLAIN до / після індексу ================
+  без індексу:
+    +----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+
+    | id | select_type | table  | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra       |
+    +----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+
+    |  1 | SIMPLE      | plants | NULL       | ALL  | NULL          | NULL | NULL    | NULL | 2005 |    10.00 | Using where |
+    +----+-------------+--------+------------+------+---------------+------+---------+------+------+----------+-------------+
+  з індексом:
+    +----+-------------+--------+------------+------+------------------------------+------------------------------+---------+-------+------+----------+-------+
+    | id | select_type | table  | partitions | type | possible_keys                | key                          | key_len | ref   | rows | filtered | Extra |
+    +----+-------------+--------+------------+------+------------------------------+------------------------------+---------+-------+------+----------+-------+
+    |  1 | SIMPLE      | plants | NULL       | ref  | idx_plants_watering_interval | idx_plants_watering_interval | 4       | const |   68 |   100.00 | NULL  |
+    +----+-------------+--------+------------+------+------------------------------+------------------------------+---------+-------+------+----------+-------+
+  GROUP BY (крок 5) з індексом:
+    +----+-------------+--------+------------+-------+------------------------------+------------------------------+---------+------+------+----------+-------------+
+    | id | select_type | table  | partitions | type  | possible_keys                | key                          | key_len | ref  | rows | filtered | Extra       |
+    +----+-------------+--------+------------+-------+------------------------------+------------------------------+---------+------+------+----------+-------------+
+    |  1 | SIMPLE      | plants | NULL       | index | idx_plants_watering_interval | idx_plants_watering_interval | 4       | NULL | 2005 |   100.00 | Using index |
+    +----+-------------+--------+------------+-------+------------------------------+------------------------------+---------+------+------+----------+-------------+

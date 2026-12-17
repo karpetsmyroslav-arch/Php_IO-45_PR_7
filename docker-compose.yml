@@ -1,0 +1,29 @@
+# Локальне оточення для практикуму №7: MySQL + PHP/Apache.
+# Запуск: docker compose up -d --build  →  http://localhost:8007/api.php?resource=plants
+# ab запускається окремим контейнером httpd (див. bench.sh).
+name: lab7
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 3s
+      retries: 30
+
+  web:
+    build: .
+    ports:
+      - "8007:80"
+    environment:
+      DB_HOST: db
+    volumes:
+      - ./:/var/www/html:ro
+    depends_on:
+      db:
+        condition: service_healthy
